@@ -1,0 +1,58 @@
+# 拾页 · GitHub Pages 独立版
+
+这是拾页小说阅读器的独立静态版本，保留现有界面和阅读功能。它使用 React + TypeScript + Vite，运行时不需要 ChatGPT、Sites、Cloudflare Worker 或服务器数据库。
+
+## 快速发布，不需要本地安装 Node.js
+
+本压缩包已经包含构建好的 `docs/` 网页和完整源代码。
+
+1. 在自己的 GitHub 账户下建立一个仓库，例如 `shiye-reader`。GitHub 免费账户请选择 Public（公开仓库）。
+2. 解压，把本文件所在目录的内容上传到仓库根目录。上传的是文件和文件夹，不是 ZIP；仓库中应直接出现 `README.md`、`package.json` 和 `docs/index.html`。
+3. 打开仓库 **Settings → Pages**。
+4. 在 **Build and deployment → Source** 选择 **Deploy from a branch**。
+5. 选择 **main** 分支和 **/docs** 文件夹，点击 **Save**。如果仓库使用其他默认分支，选择实际的分支名。
+6. 等待 GitHub 完成发布，使用 Pages 页面显示的网址。项目站点通常位于 `https://你的用户名.github.io/shiye-reader/`，网址中的用户名和仓库名以实际设置为准。
+7. 打开 HTTPS 网址后导入一本书即可开始阅读，访客不需要登录 GitHub 或 ChatGPT。
+
+如果仅想发布现成网页，也可以只把 `docs/` 的内容放在仓库根目录，再将 Pages 的源目录设为 **/(root)**。请保留本部署包作为源代码备份。
+
+官方帮助：[GitHub Pages 介绍](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)、[配置发布来源](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+
+## 从原来的拾页网站迁移
+
+1. 在原网站的「备份与恢复」中点击「生成备份」，再点击「保存备份文件」。
+2. 在 GitHub Pages 新网址打开拾页，选择「备份与恢复」→「选择备份文件」。
+3. 查看书籍和书签数量，点击「确认恢复」。
+
+新旧网址属于不同的网站来源，浏览器不会自动搬移 IndexedDB。无需逐本重新导入，备份可以带走正文、目录、阅读进度、书签、配色和字号。默认恢复会合并书籍和书签，并保留新网址已有的阅读进度；可勾选采用备份进度。
+
+## 功能与数据
+
+- 导入 TXT、Markdown（.md / .markdown）和 DOCX；支持多文件与拖放导入。
+- 自动识别 Markdown 标题、Word 标题样式和常见中英文章节名。
+- 本机书架、阅读进度、目录跳转、书签定位、日夜配色和字号设置。
+- 书架完整备份与恢复，保持与当前拾页备份格式兼容。
+
+书籍和记录保存在当前浏览器中；访客各自使用自己的书架。GitHub 托管阅读器代码和网页，导入的小说不会上传到仓库。请不要把个人备份 JSON 当作网站源文件上传。
+
+清除网站数据、退出无痕浏览或更换浏览器后，需用备份恢复。请定期把备份保存到自己的设备或网盘。应用本身没有预缓存离线启动功能；首次打开或重新加载网页仍需站点可访问。
+
+单本文档最大 20 MB、300 万字；单份备份最大 200 MB。旧 `.doc` 文件需先另存为 `.docx`。文件中的可执行 HTML 和远程嵌入会被移除，阅读器不保留 Word 原有的逐页排版或插图。
+
+GitHub Pages 的服务仍受其账户、政策和额度限制，不代表永久托管承诺。保存这份源代码和构建后的网页后，也能迁到其他支持静态网页的服务。[GitHub Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+
+## 修改与重新构建
+
+安装 Node.js 22.13 或更高版本，在项目目录运行：
+
+```bash
+npm ci
+npm test
+npm run build
+```
+
+`npm run dev` 启动本地开发；`npm run preview` 预览构建结果。修改后运行 `npm run build`，把更新的源代码和 `docs/` 一起提交到仓库，GitHub Pages 会根据配置重新发布。
+
+构建采用相对资源路径，支持普通项目子路径和独立域名。请通过 HTTP 本地预览或 HTTPS 网站使用；不要双击 HTML 以 `file://` 方式打开。
+
+源文件：`app/page.tsx` 是阅读器界面，`lib/document-parser.ts` 解析文档，`lib/local-shelf.ts` 保存本机书架，`lib/backup-format.ts` 定义备份格式，`components/backup-dialog.tsx` 提供备份界面。`tests/reader-storage.test.mts` 覆盖持久保存、完整恢复、重复合并和异常回滚。
