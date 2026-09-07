@@ -1,0 +1,8 @@
+node_modules/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Keep docs/ tracked: GitHub Pages publishes these prebuilt files directly.
