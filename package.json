@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "node --import tsx --test tests/reader-storage.test.mts"
+    "test": "node --import tsx --test tests/*.test.mts",
+    "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
     "class-variance-authority": "0.7.1",
