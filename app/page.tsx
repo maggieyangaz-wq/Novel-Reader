@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { BookOpen, Library, Bookmark as BookmarkIcon, BookmarkPlus, Sun, Moon, Plus, Upload, ArrowUpRight, ArrowLeft, ChevronLeft, ChevronRight, List, Type, Trash2, Check, HardDrive, Archive, Loader2, FileText, X, PanelLeftClose, RefreshCw } from "lucide-react";
+import { BookOpen, Library, Bookmark as BookmarkIcon, BookmarkPlus, Sun, Moon, Plus, Upload, ArrowUpRight, ArrowLeft, ChevronLeft, ChevronRight, List, Type, Trash2, Check, HardDrive, Archive, Loader2, FileText, X, PanelLeftClose, RefreshCw, Download } from "lucide-react";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarInset, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -18,6 +18,7 @@ import { SAMPLE } from "@/lib/sample";
 import { BackupDialog } from "@/components/backup-dialog";
 import { addBook, addBookmark, listShelf, readBook, removeBook, removeBookmark, rememberPosition, savePosition, requestPersistentStorage } from "@/lib/local-shelf";
 import type { Preferences } from "@/lib/backup-format";
+import { applyUpdate, consumeLaunchFiles, needsManualInstall, registerServiceWorker, showInstallPrompt, takeLaunchIntent, watchInstall } from "@/lib/pwa";
 
 const dateLabel = (t: number) => new Date(t).toLocaleDateString("zh-CN", { month: "short", day: "numeric" });
 const covers = ["#195748", "#3c506b", "#785246", "#57506b", "#37646b", "#5e663d"];
@@ -50,6 +51,7 @@ export default function Home() {
   const fileInput = useRef<HTMLInputElement>(null);
   const failedFiles = useRef<File[]>([]);
   const [retryCount, setRetryCount] = useState(0);
+  const [installable, setInstallable] = useState(false);
   useEffect(() => { try { const stored = localStorage.getItem("shiye-theme"); setNight(stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches); } catch {} }, []);
   useEffect(() => { document.documentElement.classList.toggle("dark", night); }, [night]);
   function changeTheme(value: boolean) { setNight(value); try { localStorage.setItem("shiye-theme", value ? "dark" : "light"); } catch {} }
@@ -106,13 +108,24 @@ export default function Home() {
   const lastRead = [...books].filter(b => b.position.progress > 0 && b.position.progress < 100).sort((a, b) => b.updated - a.updated)[0];
   const sorted = [...books].sort((a, b) => b.updated - a.updated);
   const picker = () => fileInput.current?.click();
+  const importRef = useRef(importFiles); importRef.current = importFiles;
+  // 系统里用「打开方式 → 拾页」或拖到应用图标上的小说，直接进书架。
+  useEffect(() => consumeLaunchFiles(files => void importRef.current(files)), []);
+  useEffect(() => { if (takeLaunchIntent() === "import") picker(); }, []);
+  useEffect(() => watchInstall(setInstallable), []);
+  useEffect(() => registerServiceWorker(() => toast("拾页有新版本", { description: "更新后重新打开即可继续阅读，书架不受影响。", duration: Infinity, action: { label: "立即更新", onClick: () => void applyUpdate() } })), []);
+  async function install() {
+    const outcome = await showInstallPrompt();
+    if (outcome === "accepted") toast.success("正在安装，桌面或应用列表里会出现「拾页」。");
+    else if (outcome === "unavailable") toast.info("在 Safari 点击分享按钮，选择「添加到主屏幕」即可安装。", { duration: 7000 });
+  }
   return <>
     <Toaster theme={night ? "dark" : "light"} richColors position="top-center" />
     <input ref={fileInput} className="sr-only" aria-label="选择小说文件" type="file" accept=".md,.markdown,.txt,.docx,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple onChange={e => e.target.files && void importFiles(e.target.files)} />
     {active ? <Reader key={active.book.id} book={active.book} novel={active.document} jump={active.jump} night={night} setNight={changeTheme} marks={marks.filter(m => m.bookId === active.book.id)} onMark={mark => setMarks(prev => [mark, ...prev.filter(m => m.id !== mark.id)])} onDeleteMark={deleteMark} onBookUpdate={b => setBooks(prev => prev.map(old => old.id === b.id ? b : old))} onExit={() => setActive(null)} /> :
       <SidebarProvider style={{ "--sidebar-width": "238px" } as CSSProperties}>
         <Navigation view={view} setView={setView} books={books.length} marks={marks.length} />
-        <SidebarInset><header className="app-topbar"><span className="topbar-caption">一页一页，读进故事里。</span><span className="mobile-only mobile-brand serif"><SidebarTrigger aria-label="打开导航" />拾页</span><div className="header-actions"><button className="theme-button" onClick={() => setBackupOpen(true)} disabled={!!busy}><Archive /><span>备份与恢复</span></button><ThemeButton night={night} toggle={() => changeTheme(!night)} /></div></header>
+        <SidebarInset><header className="app-topbar"><span className="topbar-caption">一页一页，读进故事里。</span><span className="mobile-only mobile-brand serif"><SidebarTrigger aria-label="打开导航" />拾页</span><div className="header-actions">{(installable || needsManualInstall()) && <button className="theme-button install-button" onClick={() => void install()} aria-label="安装应用" title="把拾页安装到桌面或主屏幕"><Download /><span>安装应用</span></button>}<button className="theme-button" onClick={() => setBackupOpen(true)} disabled={!!busy}><Archive /><span>备份与恢复</span></button><ThemeButton night={night} toggle={() => changeTheme(!night)} /></div></header>
           <div className={`shelf-body ${dragging ? "drop-active" : ""}`} onDragOver={e => { if (e.dataTransfer.types.includes("Files")) { e.preventDefault(); setDragging(true); } }} onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragging(false); }} onDrop={e => { e.preventDefault(); setDragging(false); void importFiles(e.dataTransfer.files); }}>
             <div className="shelf-heading"><div><h1>{view === "shelf" ? "我的书架" : "我的书签"}</h1><p className="subtle">{view === "shelf" ? `${books.length ? `共 ${books.length} 本书` : "你的故事，收在这里"} · 随时接着上次读` : `${marks.length} 个书签 · 收藏每一个想回来的瞬间`}</p></div><button className="primary-button" onClick={picker} disabled={!!busy}><Plus /><span>导入书籍</span></button></div>
             {error && <div className="status-box" role="alert"><span>{error}</span><button className="secondary-button" onClick={load}><RefreshCw size={15} />重新加载</button></div>}

@@ -2,6 +2,8 @@
 
 这是拾页小说阅读器的独立静态版本，保留现有界面和阅读功能。它使用 React + TypeScript + Vite，运行时不需要 ChatGPT、Sites、Cloudflare Worker 或服务器数据库。
 
+网页本身就是一个可安装的 Web App（PWA）：可以从浏览器装到桌面或主屏幕，装好后离线也能打开。
+
 ## 快速发布，不需要本地安装 Node.js
 
 本压缩包已经包含构建好的 `docs/` 网页和完整源代码。
@@ -12,11 +14,30 @@
 4. 在 **Build and deployment → Source** 选择 **Deploy from a branch**。
 5. 选择 **main** 分支和 **/docs** 文件夹，点击 **Save**。如果仓库使用其他默认分支，选择实际的分支名。
 6. 等待 GitHub 完成发布，使用 Pages 页面显示的网址。项目站点通常位于 `https://你的用户名.github.io/shiye-reader/`，网址中的用户名和仓库名以实际设置为准。
-7. 打开 HTTPS 网址后导入一本书即可开始阅读，访客不需要登录 GitHub 或 ChatGPT。
+7. 打开 HTTPS 网址后导入一本书即可开始阅读，访客不需要登录 GitHub 或 ChatGPT；想要桌面图标，按下一节安装即可。
 
 如果仅想发布现成网页，也可以只把 `docs/` 的内容放在仓库根目录，再将 Pages 的源目录设为 **/(root)**。请保留本部署包作为源代码备份。
 
 官方帮助：[GitHub Pages 介绍](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)、[配置发布来源](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+
+## 安装到桌面（Web App）
+
+用 HTTPS 网址打开拾页（GitHub Pages 默认就是 HTTPS），就可以把它装成独立窗口的应用：
+
+- **Chrome、Edge（Windows / macOS / Linux）**：点击页面右上角的「安装应用」，或用地址栏右侧的安装图标，也可以从浏览器菜单选择「安装拾页」。
+- **Safari（macOS Sonoma 起）**：菜单栏「文件 → 添加到程序坞」。
+- **iPhone、iPad**：Safari 点击分享按钮，选择「添加到主屏幕」。
+- **Android**：Chrome 菜单选择「安装应用」或「添加到主屏幕」。
+
+安装之后：
+
+- 从桌面、开始菜单、程序坞或主屏幕图标直接打开，独立窗口，没有地址栏。
+- 断网也能启动：界面和代码缓存在本机，书本来就存在本机。
+- 可以在系统里用「打开方式 → 拾页」打开 .txt、.md、.markdown、.docx，或把文件拖到应用图标上（Chrome、Edge 桌面版）。
+- 右键桌面图标或长按主屏图标，可以直接跳到「导入书籍」。
+- 发布新版本后打开应用会提示「立即更新」，点一下换到新版本，书架不受影响。
+
+不安装也能正常阅读，安装只是多一个入口和离线启动。卸载应用与清除浏览器数据一样，可能连本机书架一起删掉，卸载前请先导出备份。
 
 ## 从原来的拾页网站迁移
 
@@ -32,10 +53,11 @@
 - 自动识别 Markdown 标题、Word 标题样式和常见中英文章节名。
 - 本机书架、阅读进度、目录跳转、书签定位、日夜配色和字号设置。
 - 书架完整备份与恢复，保持与当前拾页备份格式兼容。
+- 可安装为桌面或主屏幕应用，安装后离线可用，并能接管系统里的 TXT、Markdown、DOCX 打开方式。
 
 书籍和记录保存在当前浏览器中；访客各自使用自己的书架。GitHub 托管阅读器代码和网页，导入的小说不会上传到仓库。请不要把个人备份 JSON 当作网站源文件上传。
 
-清除网站数据、退出无痕浏览或更换浏览器后，需用备份恢复。请定期把备份保存到自己的设备或网盘。应用本身没有预缓存离线启动功能；首次打开或重新加载网页仍需站点可访问。
+清除网站数据、卸载已安装的应用、退出无痕浏览或更换浏览器后，需用备份恢复。请定期把备份保存到自己的设备或网盘。首次打开会把界面和代码缓存到本机，之后断网也能启动；缓存里只有阅读器本身，不含任何书籍内容。
 
 单本文档最大 20 MB、300 万字；单份备份最大 200 MB。旧 `.doc` 文件需先另存为 `.docx`。文件中的可执行 HTML 和远程嵌入会被移除，阅读器不保留 Word 原有的逐页排版或插图。
 
@@ -53,6 +75,10 @@ npm run build
 
 `npm run dev` 启动本地开发；`npm run preview` 预览构建结果。修改后运行 `npm run build`，把更新的源代码和 `docs/` 一起提交到仓库，GitHub Pages 会根据配置重新发布。
 
-构建采用相对资源路径，支持普通项目子路径和独立域名。请通过 HTTP 本地预览或 HTTPS 网站使用；不要双击 HTML 以 `file://` 方式打开。
+`npm run build` 结束时会把这次产物的文件清单和版本号写进 `docs/sw.js`，离线缓存因此总是对应当前这次发布，访客下次打开会收到更新提示。`npm run icons` 依据 `public/favicon.svg` 的图案重新生成 `public/icons/` 下的应用图标，用的是纯 Node 脚本，不需要额外依赖。
+
+构建采用相对资源路径，manifest 与离线缓存同样使用相对地址，支持普通项目子路径和独立域名。请通过 HTTP 本地预览或 HTTPS 网站使用；不要双击 HTML 以 `file://` 方式打开。安装与离线缓存需要 HTTPS 或 localhost，这是浏览器的要求。
 
 源文件：`app/page.tsx` 是阅读器界面，`lib/document-parser.ts` 解析文档，`lib/local-shelf.ts` 保存本机书架，`lib/backup-format.ts` 定义备份格式，`components/backup-dialog.tsx` 提供备份界面。`tests/reader-storage.test.mts` 覆盖持久保存、完整恢复、重复合并和异常回滚。
+
+安装与离线相关的文件：`public/manifest.webmanifest` 声明应用名称、图标、快捷方式和文件关联，`public/sw.js` 负责离线缓存，`scripts/pwa-build.ts` 在构建结束时把预缓存清单写进 `docs/sw.js`，`scripts/generate-icons.mjs` 生成图标，`lib/pwa.ts` 处理安装按钮、更新提示和系统交来的文件。`tests/pwa-assets.test.mts` 覆盖这些声明与清单。
