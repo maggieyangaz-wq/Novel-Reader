@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, mkdir, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { listOutput, precacheFiles, stampServiceWorker } from '../scripts/pwa-build.ts';
 const root = new URL('..', import.meta.url).pathname;
 const read = (file: string) => readFile(path.join(root, file), 'utf8');
@@ -73,4 +74,36 @@ test('已发布的 docs/ 自成一体：sw.js 预缓存了页面用到的每个�
  assert.ok(html.includes('rel="manifest"'),'docs/index.html 缺少 manifest');
  for(const [,asset] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)) assert.ok(stamp.files.includes(`./${asset}`),`docs/sw.js 没有缓存 ${asset}`);
  for(const icon of (await json('docs/manifest.webmanifest')).icons as {src:string}[]) assert.ok(stamp.files.includes(icon.src),`docs/sw.js 没有缓存 ${icon.src}`);
+});
+/** 在模拟的 Service Worker 环境里运行 public/sw.js；托管把 index.html 重定向到目录地址，与 Cloudflare Workers 相同。 */
+async function runServiceWorker(existing: Record<string, Record<string, Response>> = {}) {
+ const stores = new Map(Object.entries(existing).map(([name, entries]) => [name, new Map(Object.entries(entries))]));
+ const key = (request: Request | string) => typeof request === 'string' ? request : request.url;
+ const open = (name: string) => { if (!stores.has(name)) stores.set(name, new Map()); const store = stores.get(name)!; return { put: async (request: Request, response: Response) => { store.set(key(request), response); }, match: async (request: Request | string) => store.get(key(request)) }; };
+ const caches = { open: async (name: string) => open(name), keys: async () => [...stores.keys()], delete: async (name: string) => stores.delete(name), match: async (request: Request | string, options: { cacheName?: string } = {}) => { for (const [name, store] of stores) if (!options.cacheName || options.cacheName === name) { const hit = store.get(key(request)); if (hit) return hit; } } };
+ const fetch = async (request: Request) => { const response = new Response(`body of ${new URL(request.url).pathname}`, { headers: { 'Content-Type': 'text/html' } }); if (request.url.endsWith('/index.html')) Object.defineProperty(response, 'redirected', { value: true }); return response; };
+ const handlers: Record<string, (event: object) => void> = {};
+ let skipped = 0;
+ const self = { location: new URL('https://example.com/repo/sw.js'), addEventListener: (type: string, handler: (event: object) => void) => { handlers[type] = handler; }, skipWaiting: () => { skipped++; }, clients: { claim: async () => {} } };
+ vm.runInNewContext(await read('public/sw.js'), { self, caches, fetch, Request, Response, URL, Promise });
+ let installing: Promise<void> | undefined;
+ handlers.install({ waitUntil: (promise: Promise<void>) => { installing = promise; } });
+ await installing;
+ const navigate = async () => { let responding: Promise<Response> | undefined; handlers.fetch({ request: { method: 'GET', url: 'https://example.com/repo/?open=import', mode: 'navigate' }, respondWith: (promise: Promise<Response>) => { responding = promise; } }); return responding!; };
+ return { stores, navigate, skipped: () => skipped };
+}
+test('托管把 index.html 重定向到 / 时，缓存的首页去掉重定向标记，页面导航仍能打开',async()=>{
+ const sw=await runServiceWorker();
+ const [cache]=[...sw.stores.values()];
+ const shell=cache.get('https://example.com/repo/index.html');
+ assert.ok(shell,'首页没有进缓存');assert.equal(shell.redirected,false,'带重定向标记的首页会让 Chrome 报 ERR_FAILED');
+ const page=await sw.navigate();
+ assert.equal(page.redirected,false);assert.equal(await page.text(),'body of /repo/index.html');
+ assert.equal(sw.skipped(),0,'正常升级应等用户确认');
+});
+test('旧版本缓存了带重定向标记的首页时，新版本不等待，直接接管',async()=>{
+ const broken=new Response('old shell');Object.defineProperty(broken,'redirected',{value:true});
+ const sw=await runServiceWorker({'shiye-reader-old':{'https://example.com/repo/index.html':broken}});
+ assert.equal(sw.skipped(),1);
+ assert.equal((await sw.navigate()).redirected,false);
 });
