@@ -6,11 +6,27 @@ const CACHE = `shiye-reader-${BUILD.version}`;
 const SHELL = new URL("./index.html", self.location.href).href;
 const offline = (message) => new Response(message, { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 
+// 有的托管会把 index.html 重定向到目录地址，例如 Cloudflare Workers 把 /index.html 307 到 /。
+// 带“重定向过”标记的响应不能拿来回应页面导航，Chrome 会直接报 ERR_FAILED，
+// 所以存进缓存前重新包一层，去掉这个标记。
+async function withoutRedirect(response) {
+  if (!response.redirected) return response;
+  return new Response(await response.blob(), { status: response.status, statusText: response.statusText, headers: response.headers });
+}
+
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
+    // 旧版本缓存了带重定向标记的首页，页面根本打不开，也就等不到“立即更新”；这时直接接管。
+    const stale = await caches.match(SHELL);
+    if (stale?.redirected) self.skipWaiting();
     const cache = await caches.open(CACHE);
-    // cache: "reload" 跳过 HTTP 缓存，确保装进来的是这次发布的文件。
-    await cache.addAll(BUILD.files.map((file) => new Request(new URL(file, self.location.href), { cache: "reload" })));
+    await Promise.all(BUILD.files.map(async (file) => {
+      // cache: "reload" 跳过 HTTP 缓存，确保装进来的是这次发布的文件。
+      const request = new Request(new URL(file, self.location.href), { cache: "reload" });
+      const response = await fetch(request);
+      if (!response.ok) throw new Error(`预缓存失败：${file} 返回 ${response.status}`);
+      await cache.put(request, await withoutRedirect(response));
+    }));
   })());
 });
 
@@ -35,7 +51,7 @@ self.addEventListener("fetch", (event) => {
 // 单页应用：任何页面地址都回到缓存好的 index.html，查询参数由页面自己读取。
 async function openShell(request) {
   const cached = await caches.match(SHELL, { cacheName: CACHE });
-  if (cached) return cached;
+  if (cached) return withoutRedirect(cached);
   try { return await fetch(request); }
   catch { return offline("离线：应用还没有缓存完成，请联网后再打开一次。"); }
 }
