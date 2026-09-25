@@ -1,0 +1,11 @@
+// Cloudflare Workers 部署配置。拾页是纯静态网页，没有 Worker 脚本，只上传 dist/ 里的构建产物。
+// Workers Builds 会先运行控制台里设置的构建命令（npm run build），再运行 npx wrangler deploy。
+// name 必须与 Cloudflare 控制台里的 Worker 名称一致，否则构建会失败。
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "novel-reader",
+  "compatibility_date": "2026-09-25",
+  "assets": {
+    "directory": "./dist"
+  }
+}

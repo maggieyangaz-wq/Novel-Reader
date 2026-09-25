@@ -1,28 +1,32 @@
-# 拾页 · GitHub Pages 独立版
+# 拾页 · 小说阅读器
 
-这是拾页小说阅读器的独立静态版本，保留现有界面和阅读功能。它使用 React + TypeScript + Vite，运行时不需要 ChatGPT、Sites、Cloudflare Worker 或服务器数据库。
+拾页是一个免登录的本地小说阅读器，使用 React + TypeScript + Vite 构建成纯静态网页，部署在 Cloudflare Workers 上，运行时不需要服务器数据库。
 
 网页本身就是一个可安装的 Web App（PWA）：可以从浏览器装到桌面或主屏幕，装好后离线也能打开。
 
-## 快速发布，不需要本地安装 Node.js
+## 部署到 Cloudflare Workers
 
-本压缩包已经包含构建好的 `docs/` 网页和完整源代码。
+仓库只保存源代码。每次推送后，Cloudflare 的 Workers Builds 从源代码构建网页并发布，构建产物 `dist/` 不进仓库。部署设置写在根目录的 `wrangler.jsonc`：Worker 名为 `novel-reader`，上传 `dist/` 里的静态文件，没有 Worker 脚本。
 
-1. 在自己的 GitHub 账户下建立一个仓库，例如 `shiye-reader`。GitHub 免费账户请选择 Public（公开仓库）。
-2. 解压，把本文件所在目录的内容上传到仓库根目录。上传的是文件和文件夹，不是 ZIP；仓库中应直接出现 `README.md`、`package.json` 和 `docs/index.html`。
-3. 打开仓库 **Settings → Pages**。
-4. 在 **Build and deployment → Source** 选择 **Deploy from a branch**。
-5. 选择 **main** 分支和 **/docs** 文件夹，点击 **Save**。如果仓库使用其他默认分支，选择实际的分支名。
-6. 等待 GitHub 完成发布，使用 Pages 页面显示的网址。项目站点通常位于 `https://你的用户名.github.io/shiye-reader/`，网址中的用户名和仓库名以实际设置为准。
-7. 打开 HTTPS 网址后导入一本书即可开始阅读，访客不需要登录 GitHub 或 ChatGPT；想要桌面图标，按下一节安装即可。
+第一次连接或检查现有设置：
 
-如果仅想发布现成网页，也可以只把 `docs/` 的内容放在仓库根目录，再将 Pages 的源目录设为 **/(root)**。请保留本部署包作为源代码备份。
+1. 打开 Cloudflare 控制台 **Workers & Pages**，选择 Worker **novel-reader**。
+2. 进入 **Settings → Build**。没有连接仓库时选择 **Connect**，连接本 GitHub 仓库。
+3. 在构建设置中填写：
+   - **Build command**：`npm run build`
+   - **Deploy command**：`npx wrangler deploy`（默认值）
+   - **Root directory**：留空
+4. 保存后推送一次提交，或在 **Deployments** 中重新运行构建。
 
-官方帮助：[GitHub Pages 介绍](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)、[配置发布来源](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)。
+之后推送到 `main` 会自动构建并发布到正式网址；推送到其他分支会生成预览版本，不影响正式网址。Cloudflare 会自动安装依赖，默认使用 Node.js 24，满足本项目要求（22.13 或更高）。
+
+控制台里的 Worker 名称必须与 `wrangler.jsonc` 的 `name` 一致，否则构建会直接失败。若要改名，两处一起改。
+
+官方帮助：[Workers Builds 设置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)、[静态资源](https://developers.cloudflare.com/workers/static-assets/)。
 
 ## 安装到桌面（Web App）
 
-用 HTTPS 网址打开拾页（GitHub Pages 默认就是 HTTPS），就可以把它装成独立窗口的应用：
+用 HTTPS 网址打开拾页（workers.dev 网址和绑定的自定义域名默认都是 HTTPS），就可以把它装成独立窗口的应用：
 
 - **Chrome、Edge（Windows / macOS / Linux）**：点击页面右上角的「安装应用」，或用地址栏右侧的安装图标，也可以从浏览器菜单选择「安装拾页」。
 - **Safari（macOS Sonoma 起）**：菜单栏「文件 → 添加到程序坞」。
@@ -39,10 +43,12 @@
 
 不安装也能正常阅读，安装只是多一个入口和离线启动。卸载应用与清除浏览器数据一样，可能连本机书架一起删掉，卸载前请先导出备份。
 
-## 从原来的拾页网站迁移
+## 从原来的网址迁移
 
-1. 在原网站的「备份与恢复」中点击「生成备份」，再点击「保存备份文件」。
-2. 在 GitHub Pages 新网址打开拾页，选择「备份与恢复」→「选择备份文件」。
+以前在其他网址（例如 GitHub Pages 的 `github.io` 网址）读过书的，按下面的步骤把书架搬过来：
+
+1. 在原网址的「备份与恢复」中点击「生成备份」，再点击「保存备份文件」。
+2. 在 Cloudflare 上的新网址打开拾页，选择「备份与恢复」→「选择备份文件」。
 3. 查看书籍和书签数量，点击「确认恢复」。
 
 新旧网址属于不同的网站来源，浏览器不会自动搬移 IndexedDB。无需逐本重新导入，备份可以带走正文、目录、阅读进度、书签、配色和字号。默认恢复会合并书籍和书签，并保留新网址已有的阅读进度；可勾选采用备份进度。
@@ -56,13 +62,13 @@
 - 页面比例固定，手机上双指捏合或双击不会把页面放大；正文字号在「阅读设置」里调。
 - 可安装为桌面或主屏幕应用，安装后离线可用，并能接管系统里的 TXT、Markdown、DOCX 打开方式。
 
-书籍和记录保存在当前浏览器中；访客各自使用自己的书架。GitHub 托管阅读器代码和网页，导入的小说不会上传到仓库。请不要把个人备份 JSON 当作网站源文件上传。
+书籍和记录保存在当前浏览器中；访客各自使用自己的书架。GitHub 保存阅读器源代码，Cloudflare 托管网页，导入的小说不会上传到任何一方。请不要把个人备份 JSON 当作网站源文件上传。
 
 清除网站数据、卸载已安装的应用、退出无痕浏览或更换浏览器后，需用备份恢复。请定期把备份保存到自己的设备或网盘。首次打开会把界面和代码缓存到本机，之后断网也能启动；缓存里只有阅读器本身，不含任何书籍内容。
 
 单本文档最大 20 MB、300 万字；单份备份最大 200 MB。旧 `.doc` 文件需先另存为 `.docx`。文件中的可执行 HTML 和远程嵌入会被移除，阅读器不保留 Word 原有的逐页排版或插图。
 
-GitHub Pages 的服务仍受其账户、政策和额度限制，不代表永久托管承诺。保存这份源代码和构建后的网页后，也能迁到其他支持静态网页的服务。[GitHub Pages 限制](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)
+Cloudflare Workers 的服务仍受其账户、政策和额度限制，不代表永久托管承诺。保存这份源代码，运行 `npm run build` 得到的 `dist/` 也能放到其他支持静态网页的服务。[静态资源的计费与限制](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/)
 
 ## 修改与重新构建
 
@@ -74,12 +80,12 @@ npm test
 npm run build
 ```
 
-`npm run dev` 启动本地开发；`npm run preview` 预览构建结果。修改后运行 `npm run build`，把更新的源代码和 `docs/` 一起提交到仓库，GitHub Pages 会根据配置重新发布。
+`npm run dev` 启动本地开发；`npm run preview` 预览构建结果。修改后只需提交源代码，推送到 `main` 后 Cloudflare 会自动构建发布。需要从本机直接发布时，先运行 `npx wrangler login` 登录，再运行 `npm run deploy`。
 
-`npm run build` 结束时会把这次产物的文件清单和版本号写进 `docs/sw.js`，离线缓存因此总是对应当前这次发布，访客下次打开会收到更新提示。`npm run icons` 依据 `public/favicon.svg` 的图案重新生成 `public/icons/` 下的应用图标，用的是纯 Node 脚本，不需要额外依赖。
+`npm run build` 把网页构建到 `dist/`，结束时会把这次产物的文件清单和版本号写进 `dist/sw.js`，离线缓存因此总是对应当前这次发布，访客下次打开会收到更新提示。`npm run icons` 依据 `public/favicon.svg` 的图案重新生成 `public/icons/` 下的应用图标，用的是纯 Node 脚本，不需要额外依赖。
 
 构建采用相对资源路径，manifest 与离线缓存同样使用相对地址，支持普通项目子路径和独立域名。请通过 HTTP 本地预览或 HTTPS 网站使用；不要双击 HTML 以 `file://` 方式打开。安装与离线缓存需要 HTTPS 或 localhost，这是浏览器的要求。
 
 源文件：`app/page.tsx` 是阅读器界面，`lib/document-parser.ts` 解析文档，`lib/local-shelf.ts` 保存本机书架，`lib/backup-format.ts` 定义备份格式，`components/backup-dialog.tsx` 提供备份界面。`tests/reader-storage.test.mts` 覆盖持久保存、完整恢复、重复合并和异常回滚。
 
-安装与离线相关的文件：`public/manifest.webmanifest` 声明应用名称、图标、快捷方式和文件关联，`public/sw.js` 负责离线缓存，`scripts/pwa-build.ts` 在构建结束时把预缓存清单写进 `docs/sw.js`，`scripts/generate-icons.mjs` 生成图标，`lib/pwa.ts` 处理安装按钮、更新提示和系统交来的文件。`tests/pwa-assets.test.mts` 覆盖这些声明与清单。
+安装与离线相关的文件：`public/manifest.webmanifest` 声明应用名称、图标、快捷方式和文件关联，`public/sw.js` 负责离线缓存，`scripts/pwa-build.ts` 在构建结束时把预缓存清单写进 `dist/sw.js`，`scripts/generate-icons.mjs` 生成图标，`lib/pwa.ts` 处理安装按钮、更新提示和系统交来的文件。`tests/pwa-assets.test.mts` 覆盖这些声明与清单，`tests/cloudflare.test.mts` 检查部署设置与构建目录一致。
