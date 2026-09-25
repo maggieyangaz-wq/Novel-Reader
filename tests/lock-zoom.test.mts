@@ -12,6 +12,9 @@ test('页面不允许缩放，并保留刘海屏适配', async () => {
  for (const needle of ['width=device-width', 'maximum-scale=1.0', 'user-scalable=no', 'viewport-fit=cover']) assert.ok(viewport.includes(needle), `index.html 的 viewport 缺少 ${needle}`);
  assert.match(await read('app/globals.css'), /^html \{ touch-action: pan-x pan-y; \}$/m, '缺少禁止双指缩放和双击放大的 touch-action');
 });
+test('手机上长按不会选中文字，电脑上仍可选择', async () => {
+ assert.match(await read('app/globals.css'), /^@media \(pointer: coarse\) \{ html \{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; \} \}$/m);
+});
 test('拦下 iOS 的双指缩放手势，取消后恢复', () => {
  const target = new EventTarget();
  const fire = (type: string) => { const event = new Event(type, { cancelable: true }); target.dispatchEvent(event); return event.defaultPrevented; };
