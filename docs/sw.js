@@ -1,11 +1,11 @@
 // 拾页 · 离线缓存。安装后书架、正文和界面都从本机缓存启动，无需联网。
 // 下面这行由 scripts/pwa-build.ts 在构建结束时改写，填入版本号与预缓存清单。
 const BUILD = {
-  "version": "512ea0b6fe15",
+  "version": "3e470c176988",
   "files": [
-    "./assets/index-C1QygPB-.js",
-    "./assets/index-XLWeG7aX.css",
-    "./assets/lib-Dgc6ZHoQ.js",
+    "./assets/index-CIXMZkjF.css",
+    "./assets/index-Cc08JNNG.js",
+    "./assets/lib-D6pqz4tC.js",
     "./assets/marked.esm-CRRS_Yra.js",
     "./favicon.svg",
     "./icons/apple-touch-icon.png",
