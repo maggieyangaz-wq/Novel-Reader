@@ -85,6 +85,8 @@
 }
 
 * { box-sizing: border-box; }
+/* 只允许滑动，不让双指缩放和双击放大把页面撑大；字号在阅读设置里调。 */
+html { touch-action: pan-x pan-y; }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 16px; }
 button, a, input { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
