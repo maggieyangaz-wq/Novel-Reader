@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { listOutput, precacheFiles, stampServiceWorker } from '../scripts/pwa-build.ts';
+import { build } from 'vite';
 const root = new URL('..', import.meta.url).pathname;
 const read = (file: string) => readFile(path.join(root, file), 'utf8');
 const json = async (file: string) => JSON.parse(await read(file));
@@ -67,13 +68,16 @@ test('构建会把清单和版本号写进 sw.js，内容变化时版本号随�
  await writeFile(path.join(dir,'sw.js'),'// 没有标记');
  await assert.rejects(()=>stampServiceWorker(dir),/__SHIYE_BUILD__/);
 });
-test('已发布的 docs/ 自成一体：sw.js 预缓存了页面用到的每个文件',async()=>{
- const stamp=await stampOf('docs/sw.js');
- assert.deepEqual(stamp.files,precacheFiles(await listOutput(path.join(root,'docs'))));
- const html=await read('docs/index.html');
- assert.ok(html.includes('rel="manifest"'),'docs/index.html 缺少 manifest');
- for(const [,asset] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)) assert.ok(stamp.files.includes(`./${asset}`),`docs/sw.js 没有缓存 ${asset}`);
- for(const icon of (await json('docs/manifest.webmanifest')).icons as {src:string}[]) assert.ok(stamp.files.includes(icon.src),`docs/sw.js 没有缓存 ${icon.src}`);
+test('构建产物自成一体：sw.js 预缓存了页面用到的每个文件',async()=>{
+ const dir=await mkdtemp(path.join(tmpdir(),'shiye-build-'));
+ await build({root,configFile:path.join(root,'vite.config.ts'),logLevel:'silent',build:{outDir:dir,emptyOutDir:true}});
+ const out=(file:string)=>path.relative(root,path.join(dir,file));
+ const stamp=await stampOf(out('sw.js'));
+ assert.deepEqual(stamp.files,precacheFiles(await listOutput(dir)));
+ const html=await read(out('index.html'));
+ assert.ok(html.includes('rel="manifest"'),'index.html 缺少 manifest');
+ for(const [,asset] of html.matchAll(/(?:src|href)="\.\/([^"]+)"/g)) assert.ok(stamp.files.includes(`./${asset}`),`sw.js 没有缓存 ${asset}`);
+ for(const icon of (await json(out('manifest.webmanifest'))).icons as {src:string}[]) assert.ok(stamp.files.includes(icon.src),`sw.js 没有缓存 ${icon.src}`);
 });
 /** 在模拟的 Service Worker 环境里运行 public/sw.js；托管把 index.html 重定向到目录地址，与 Cloudflare Workers 相同。 */
 async function runServiceWorker(existing: Record<string, Record<string, Response>> = {}) {

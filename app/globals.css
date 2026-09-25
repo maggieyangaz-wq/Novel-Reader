@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "../vendor/shadcn-tailwind-4.13.0.css";
 /* Tailwind 默认扫描整个项目：构建产物和构建脚本里没有界面类名，只会带进多余样式。 */
-@source not "../docs";
+@source not "../dist";
 @source not "../scripts";
 @source not "../public";
 

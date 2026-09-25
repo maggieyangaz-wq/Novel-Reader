@@ -8,10 +8,8 @@ const read = (file: string) => readFile(path.join(root, file), 'utf8');
 const viewportOf = (html: string) => html.match(/<meta name="viewport" content="([^"]+)"/)?.[1] ?? '';
 
 test('页面不允许缩放，并保留刘海屏适配', async () => {
- for (const file of ['index.html', 'docs/index.html']) {
-  const viewport = viewportOf(await read(file));
-  for (const needle of ['width=device-width', 'maximum-scale=1.0', 'user-scalable=no', 'viewport-fit=cover']) assert.ok(viewport.includes(needle), `${file} 的 viewport 缺少 ${needle}`);
- }
+ const viewport = viewportOf(await read('index.html'));
+ for (const needle of ['width=device-width', 'maximum-scale=1.0', 'user-scalable=no', 'viewport-fit=cover']) assert.ok(viewport.includes(needle), `index.html 的 viewport 缺少 ${needle}`);
  assert.match(await read('app/globals.css'), /^html \{ touch-action: pan-x pan-y; \}$/m, '缺少禁止双指缩放和双击放大的 touch-action');
 });
 test('拦下 iOS 的双指缩放手势，取消后恢复', () => {

@@ -1,4 +1,4 @@
-// 构建后把预缓存清单和版本号写进 docs/sw.js。
+// 构建后把预缓存清单和版本号写进 dist/sw.js。
 // 版本号来自全部产物的内容哈希：任何文件变了，sw.js 的字节就变，
 // 浏览器据此发现新版本并重新预缓存。
 import { createHash } from "node:crypto";

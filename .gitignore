@@ -5,4 +5,6 @@ node_modules/
 !.env.example
 .DS_Store
 
-# Keep docs/ tracked: GitHub Pages publishes these prebuilt files directly.
+# 构建产物由 Cloudflare 在部署时生成，不进仓库。
+dist/
+.wrangler/
