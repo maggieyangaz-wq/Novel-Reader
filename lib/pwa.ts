@@ -47,20 +47,75 @@ export async function showInstallPrompt(): Promise<"accepted" | "dismissed" | "u
 }
 
 let reloading = false;
-/** 注册离线缓存；发现新版本时调用 onUpdate，由界面提示用户。仅在构建产物中运行。 */
+/** 注册离线缓存；恢复联网、返回应用或保持应用开启时检查新版本。 */
 export function registerServiceWorker(onUpdate: () => void) {
-  if (!browser || !import.meta.env.PROD || !("serviceWorker" in navigator)) return;
-  void navigator.serviceWorker.register("./sw.js").then(registration => {
-    // 有 controller 才说明是“换版本”，首次安装不打扰用户。
-    if (registration.waiting && navigator.serviceWorker.controller) onUpdate();
-    registration.addEventListener("updatefound", () => {
-      const installing = registration.installing;
-      if (!installing) return;
-      installing.addEventListener("statechange", () => {
-        if (installing.state === "installed" && navigator.serviceWorker.controller) onUpdate();
-      });
-    });
-  }).catch(() => {});
+  if (!browser || !import.meta.env.PROD || !("serviceWorker" in navigator)) return () => {};
+  let disposed = false;
+  let registration: ServiceWorkerRegistration | null = null;
+  let installing: ServiceWorker | null = null;
+  let notified: ServiceWorker | null = null;
+  let registering: Promise<void> | null = null;
+  let checking = false;
+  let lastChecked = 0;
+
+  // 有 controller 才是升级；首次安装不弹提示，同一个版本也只提示一次。
+  const notify = (worker: ServiceWorker | null) => {
+    if (!disposed && worker && worker !== notified && navigator.serviceWorker.controller) {
+      notified = worker;
+      onUpdate();
+    }
+  };
+  const stateChanged = () => { if (installing?.state === "installed") notify(installing); };
+  const updateFound = () => {
+    installing?.removeEventListener("statechange", stateChanged);
+    installing = registration?.installing ?? null;
+    installing?.addEventListener("statechange", stateChanged);
+    stateChanged();
+  };
+  const ensureRegistration = () => {
+    if (registration) return Promise.resolve();
+    if (registering) return registering;
+    registering = navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(current => {
+      if (disposed) return;
+      registration = current;
+      current.addEventListener("updatefound", updateFound);
+      updateFound();
+      notify(current.waiting);
+      lastChecked = Date.now();
+    }).catch(() => {}).finally(() => { registering = null; });
+    return registering;
+  };
+  const check = async (force = false) => {
+    if (disposed || !navigator.onLine || checking || (!force && Date.now() - lastChecked < 60_000)) return;
+    checking = true;
+    try {
+      if (!registration) await ensureRegistration();
+      else {
+        lastChecked = Date.now();
+        await registration.update();
+        notify(registration.waiting);
+      }
+    } catch { /* 离线或网络暂时不可用时，下一次再试。 */ }
+    finally { checking = false; }
+  };
+
+  void ensureRegistration();
+  const online = () => { void check(true); };
+  const focus = () => { void check(); };
+  const visible = () => { if (document.visibilityState === "visible") void check(); };
+  window.addEventListener("online", online);
+  window.addEventListener("focus", focus);
+  document.addEventListener("visibilitychange", visible);
+  const timer = window.setInterval(() => { void check(); }, 60 * 60 * 1000);
+  return () => {
+    disposed = true;
+    window.clearInterval(timer);
+    window.removeEventListener("online", online);
+    window.removeEventListener("focus", focus);
+    document.removeEventListener("visibilitychange", visible);
+    registration?.removeEventListener("updatefound", updateFound);
+    installing?.removeEventListener("statechange", stateChanged);
+  };
 }
 
 /** 让等待中的新版本立刻接管，然后重新载入页面。 */
