@@ -30,6 +30,9 @@ test('签名：发版和快照都用同一个加密钥匙和密码，生成钥�
  const keygen = await read('.github/workflows/signing-key.yml');
  assert.ok(setup.includes(enc) && keygen.includes(enc), '解开和生成的钥匙路径要一致');
  assert.match(keygen, /if \[ -f "\$ENC" \]; then[\s\S]*?exit 1/, '已有钥匙时必须停下');
+ const key = await readFile(path.join(root, enc));
+ assert.equal(key.subarray(0, 8).toString('latin1'), 'Salted__', '签名钥匙要是加密后的文件');
+ assert.ok(key.length > 2000, '签名钥匙文件不完整');
  for (const file of ['.github/workflows/android.yml', '.github/workflows/release.yml']) {
   const workflow = await read(file);
   assert.match(workflow, /signing-password: \$\{\{ secrets\.SHIYE_SIGNING_PASSWORD \}\}/, `${file} 要传签名密码`);
