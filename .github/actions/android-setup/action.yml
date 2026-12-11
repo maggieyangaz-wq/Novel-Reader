@@ -24,7 +24,7 @@ runs:
       with:
         distribution: temurin
         java-version: 21
-    - uses: android-actions/setup-android@v3
+    # GitHub 的 ubuntu 运行器自带 Android SDK（ANDROID_HOME），缺的平台版本由 Gradle 自动补装。
     - uses: gradle/actions/setup-gradle@v4
     - name: 写出签名文件
       shell: bash
