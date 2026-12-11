@@ -24,6 +24,18 @@ test('Capacitor 配置、安卓应用 ID 和网页构建目录一致', async () 
  assert.ok(gradle.includes(`applicationId "${config.appId}"`), '应用 ID 不一致，会装成另一个 app');
  assert.match(gradle, /applicationIdSuffix "\.snapshot"/, '快照版要和正式版分开安装');
 });
+test('签名：发版和快照都用同一个加密钥匙和密码，生成钥匙的流程不会覆盖已有钥匙', async () => {
+ const enc = 'android/signing/shiye-release.p12.enc';
+ const setup = await read('.github/actions/android-setup/action.yml');
+ const keygen = await read('.github/workflows/signing-key.yml');
+ assert.ok(setup.includes(enc) && keygen.includes(enc), '解开和生成的钥匙路径要一致');
+ assert.match(keygen, /if \[ -f "\$ENC" \]; then[\s\S]*?exit 1/, '已有钥匙时必须停下');
+ for (const file of ['.github/workflows/android.yml', '.github/workflows/release.yml']) {
+  const workflow = await read(file);
+  assert.match(workflow, /signing-password: \$\{\{ secrets\.SHIYE_SIGNING_PASSWORD \}\}/, `${file} 要传签名密码`);
+  assert.match(workflow, /SHIYE_KEYSTORE_PASSWORD: \$\{\{ secrets\.SHIYE_SIGNING_PASSWORD \}\}/, `${file} 构建时要用同一个密码`);
+ }
+});
 test('发版版本号：沿用 package.json 的主次版本，修订号接着最新标签往上加', () => {
  assert.deepEqual(nextVersion('1.0.0', []), { name: '1.0.0', code: 1000000, tag: 'v1.0.0' });
  assert.equal(nextVersion('1.0.0', ['v1.0.0', 'v1.0.3', 'v0.9.9', 'v2.0.0', 'snapshot']).name, '1.0.4');

@@ -38,7 +38,7 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/android-setup
         with:
-          keystore-base64: ${{ secrets.SHIYE_KEYSTORE_BASE64 }}
+          signing-password: ${{ secrets.SHIYE_SIGNING_PASSWORD }}
       - name: 算出版本号
         id: version
         run: |
@@ -47,9 +47,7 @@ jobs:
       - name: 构建快照 APK
         working-directory: android
         env:
-          SHIYE_KEYSTORE_PASSWORD: ${{ secrets.SHIYE_KEYSTORE_PASSWORD }}
-          SHIYE_KEY_ALIAS: ${{ secrets.SHIYE_KEY_ALIAS }}
-          SHIYE_KEY_PASSWORD: ${{ secrets.SHIYE_KEY_PASSWORD }}
+          SHIYE_KEYSTORE_PASSWORD: ${{ secrets.SHIYE_SIGNING_PASSWORD }}
         run: ./gradlew --no-daemon assembleSnapshot -PshiyeVersionCode=${{ github.run_number }} -PshiyeVersionName=${{ steps.version.outputs.name }}
       - name: 整理文件名
         id: apk

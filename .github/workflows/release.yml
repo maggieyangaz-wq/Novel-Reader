@@ -24,18 +24,17 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - name: 检查签名机密
+      - name: 检查签名钥匙
         env:
-          KEYSTORE: ${{ secrets.SHIYE_KEYSTORE_BASE64 }}
-          PASSWORD: ${{ secrets.SHIYE_KEYSTORE_PASSWORD }}
+          PASSWORD: ${{ secrets.SHIYE_SIGNING_PASSWORD }}
         run: |
-          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
-            echo "::error::缺少 SHIYE_KEYSTORE_BASE64 或 SHIYE_KEYSTORE_PASSWORD。正式版必须用同一把签名，否则以后无法覆盖升级，所以这次不发版。"
+          if [ -z "$PASSWORD" ] || [ ! -f android/signing/shiye-release.p12.enc ]; then
+            echo "::error::缺少机密 SHIYE_SIGNING_PASSWORD 或仓库里的签名钥匙。正式版必须用同一把签名，否则以后无法覆盖升级，所以这次不发版。"
             exit 1
           fi
       - uses: ./.github/actions/android-setup
         with:
-          keystore-base64: ${{ secrets.SHIYE_KEYSTORE_BASE64 }}
+          signing-password: ${{ secrets.SHIYE_SIGNING_PASSWORD }}
       - name: 网页测试
         run: npm test
       - name: 算出版本号
@@ -44,9 +43,7 @@ jobs:
       - name: 构建正式版 APK
         working-directory: android
         env:
-          SHIYE_KEYSTORE_PASSWORD: ${{ secrets.SHIYE_KEYSTORE_PASSWORD }}
-          SHIYE_KEY_ALIAS: ${{ secrets.SHIYE_KEY_ALIAS }}
-          SHIYE_KEY_PASSWORD: ${{ secrets.SHIYE_KEY_PASSWORD }}
+          SHIYE_KEYSTORE_PASSWORD: ${{ secrets.SHIYE_SIGNING_PASSWORD }}
         run: ./gradlew --no-daemon assembleRelease -PshiyeVersionCode=${{ steps.version.outputs.code }} -PshiyeVersionName=${{ steps.version.outputs.name }}
       - name: 确认用的是正式签名
         id: apk

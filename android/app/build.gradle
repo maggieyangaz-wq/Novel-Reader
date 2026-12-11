@@ -34,6 +34,7 @@ android {
         release {
             if (hasReleaseKey) {
                 storeFile file(releaseKeystore)
+                storeType "pkcs12"
                 storePassword System.getenv("SHIYE_KEYSTORE_PASSWORD")
                 // 别名和钥匙密码可以不设：默认别名 shiye，钥匙密码与仓库密码相同。
                 keyAlias System.getenv("SHIYE_KEY_ALIAS") ?: "shiye"
