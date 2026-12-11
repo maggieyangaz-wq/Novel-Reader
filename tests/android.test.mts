@@ -14,7 +14,8 @@ test('安卓 app 能装在安卓 11（API 30）上，并以安卓 17（API 37）
  assert.ok(min <= 30, `minSdk ${min} 高于安卓 11`);
  assert.ok(target >= 37, `targetSdk ${target} 低于安卓 17`);
  const workflow = await read('.github/workflows/android.yml');
- assert.match(workflow, /api: \[30, 37\]/, '模拟器检查要覆盖安卓 11 和 17');
+ assert.match(workflow, /api: "30"/, '模拟器检查要覆盖安卓 11');
+ assert.match(workflow, /api: "37(\.0)?"/, '模拟器检查要覆盖安卓 17');
 });
 test('Capacitor 配置、安卓应用 ID 和网页构建目录一致', async () => {
  const config = JSON.parse(await read('capacitor.config.json'));

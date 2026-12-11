@@ -1,5 +1,6 @@
 # 每个 PR：跑网页测试，出一个可直接安装的快照测试版 APK，
-# 再在安卓 11（API 30）和安卓 17（API 37）模拟器上真的打开 app 检查书架能显示。
+# 再在安卓 11（API 30）和安卓 17（API 37）模拟器上真的打开 app：
+# WebView 够新时检查书架能显示；WebView 太旧时检查 app 会提示去更新（安卓 11 模拟器自带的 WebView 83 就是这种情况）。
 name: Android 测试与快照
 
 on:
@@ -75,14 +76,19 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   emulator:
-    name: 模拟器启动检查（API ${{ matrix.api }}）
+    name: 模拟器启动检查（${{ matrix.label }}）
     runs-on: ubuntu-latest
     needs: web
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 37]
+        include:
+          - label: 安卓 11
+            api: "30"
+          # 安卓 17 的系统镜像名叫 android-37.0
+          - label: 安卓 17
+            api: "37.0"
     steps:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/android-setup
@@ -108,6 +114,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: emulator-api-${{ matrix.api }}-reports
+          name: emulator-${{ matrix.api }}-reports
           path: android/app/build/reports/androidTests/
           if-no-files-found: ignore

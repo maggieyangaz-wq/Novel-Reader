@@ -20,6 +20,7 @@ import org.junit.runner.RunWith;
 /**
  * 在模拟器上真正打开拾页：确认 app 能装上、能启动，网页能载入并显示书架，
  * 并且书架要用的 IndexedDB 在这台设备的 WebView 里可用。
+ * 系统 WebView 太旧时（低于 MainActivity.MIN_WEBVIEW_MAJOR），改为确认 app 会提示去更新。
  */
 @RunWith(AndroidJUnit4.class)
 public class AppLaunchTest {
@@ -32,6 +33,14 @@ public class AppLaunchTest {
         Log.i(TAG, "Android API " + Build.VERSION.SDK_INT + ", WebView " + (webView == null ? "unknown" : webView.versionName));
 
         try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            int major = MainActivity.webViewMajorVersion();
+            if (major >= 0 && major < MainActivity.MIN_WEBVIEW_MAJOR) {
+                // 例如安卓 11 模拟器自带的 WebView 83：界面跑不起来，app 应该提示去 Play 商店更新。
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                assertTrue("WebView " + major + " 太旧，但 app 没有提示更新", MainActivity.webViewUpdatePrompted);
+                Log.i(TAG, "WebView " + major + " 太旧，已确认 app 提示去更新；跳过书架检查");
+                return;
+            }
             String state = "";
             long deadline = SystemClock.uptimeMillis() + 60_000;
             while (SystemClock.uptimeMillis() < deadline) {
