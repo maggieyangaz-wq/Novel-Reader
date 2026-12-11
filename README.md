@@ -64,7 +64,7 @@ app 和网页版的区别：
 正式版必须一直用同一把签名钥匙，否则手机会拒绝覆盖升级。钥匙由 GitHub Actions 生成，加密后放在 `android/signing/shiye-release.p12.enc`，解开它要用仓库的 Actions 机密 `SHIYE_SIGNING_PASSWORD`（Settings → Secrets and variables → Actions）。
 
 1. 用密码管理器生成一个至少 24 位的随机密码，存成机密 `SHIYE_SIGNING_PASSWORD`，密码管理器里也留一份。
-2. 在 Actions 页面运行一次「生成签名钥匙」。它会生成钥匙、加密并提交到仓库；仓库里已经有钥匙时会停下，不会覆盖。
+2. 下一次有 PR 更新时，「生成签名钥匙」会自动生成钥匙、加密并提交到这个 PR 的分支；也可以在 Actions 页面手动运行它。仓库里已经有钥匙时它会停下，不会覆盖。
 
 密码丢了就再也解不开钥匙，以后的新版本也就没法覆盖升级已装的 app，所以一定要留好密码。没有密码或钥匙时，「Android 发版」会停下不发；快照测试版退回临时调试签名，下一个测试版装不上时先卸载旧的测试版。
 

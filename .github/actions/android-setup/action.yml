@@ -35,7 +35,7 @@ runs:
         if [ -z "$SIGNING_PASSWORD" ]; then
           echo "::notice::没有设置 SHIYE_SIGNING_PASSWORD，这次用调试签名。"
         elif [ ! -f "$enc" ]; then
-          echo "::notice::仓库里还没有签名钥匙（$enc），这次用调试签名。在 Actions 页面运行一次「生成签名钥匙」即可。"
+          echo "::notice::仓库里还没有签名钥匙（$enc），这次用调试签名。存好机密后，下一次 PR 更新时会自动生成。"
         else
           path="$RUNNER_TEMP/shiye-release.p12"
           if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$enc" -out "$path" -pass env:SIGNING_PASSWORD 2>/dev/null; then
