@@ -49,8 +49,8 @@ public class AppLaunchTest {
             assertTrue("标题不对：" + state, state.contains("拾页"));
 
             // 确认网页认得自己在安卓 app 里（返回键、备份分享等都靠这个判断）。
-            String native = evaluate(scenario, "String(!!(window.Capacitor && window.Capacitor.isNativePlatform()))");
-            assertEquals("\"true\"", native);
+            String nativePlatform = evaluate(scenario, "String(!!(window.Capacitor && window.Capacitor.isNativePlatform()))");
+            assertEquals("\"true\"", nativePlatform);
         }
     }
 
