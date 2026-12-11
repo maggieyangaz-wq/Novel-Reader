@@ -18,6 +18,7 @@ import { SAMPLE } from "@/lib/sample";
 import { BackupDialog } from "@/components/backup-dialog";
 import { addBook, addBookmark, listShelf, readBook, removeBook, removeBookmark, rememberPosition, savePosition, requestPersistentStorage } from "@/lib/local-shelf";
 import type { Preferences } from "@/lib/backup-format";
+import { isNativeApp, onBackButton, syncSystemBars } from "@/lib/native";
 import { applyUpdate, consumeLaunchFiles, needsManualInstall, registerServiceWorker, showInstallPrompt, takeLaunchIntent, watchInstall } from "@/lib/pwa";
 
 const dateLabel = (t: number) => new Date(t).toLocaleDateString("zh-CN", { month: "short", day: "numeric" });
@@ -34,6 +35,11 @@ function Navigation({ view, setView, books, marks }: { view: string; setView: (s
   const { setOpenMobile } = useSidebar();
   return <Sidebar className="app-sidebar"><SidebarHeader><div className="brand"><span className="brand-symbol"><BookOpen size={24} strokeWidth={1.6} /></span><div><span className="brand-name serif">拾页</span><span className="brand-en">SHIYE READER</span></div></div></SidebarHeader><SidebarContent><p className="nav-label">我的阅读空间</p><SidebarMenu>{([{ key: "shelf", label: "我的书架", icon: Library, count: books }, { key: "marks", label: "我的书签", icon: BookmarkIcon, count: marks }] as const).map(item => <SidebarMenuItem key={item.key}><SidebarMenuButton isActive={view === item.key} onClick={() => { setView(item.key); setOpenMobile(false); }}><item.icon /><span>{item.label}</span><span className="nav-count">{item.count}</span></SidebarMenuButton></SidebarMenuItem>)}</SidebarMenu></SidebarContent><SidebarFooter><div className="sidebar-foot"><strong><HardDrive size={15} />本机书架</strong>书籍、进度与书签保存在此浏览器<br />换设备前，记得导出备份。</div></SidebarFooter></Sidebar>;
 }
+
+const WEB_ACCEPT = ".md,.markdown,.txt,.docx,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+// 安卓的文件管理器常把 .md 和聊天软件收到的文件标成未知类型，按扩展名过滤会让它们变灰选不了；
+// app 里放开所有文件，导入时仍按格式检查，不支持的会提示。
+const NATIVE_ACCEPT = "*/*";
 
 export default function Home() {
   const [books, setBooks] = useState<Book[]>([]);
@@ -53,7 +59,7 @@ export default function Home() {
   const [retryCount, setRetryCount] = useState(0);
   const [installable, setInstallable] = useState(false);
   useEffect(() => { try { const stored = localStorage.getItem("shiye-theme"); setNight(stored ? stored === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches); } catch {} }, []);
-  useEffect(() => { document.documentElement.classList.toggle("dark", night); }, [night]);
+  useEffect(() => { document.documentElement.classList.toggle("dark", night); syncSystemBars(night); }, [night]);
   function changeTheme(value: boolean) { setNight(value); try { localStorage.setItem("shiye-theme", value ? "dark" : "light"); } catch {} }
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -113,6 +119,9 @@ export default function Home() {
   useEffect(() => consumeLaunchFiles(files => void importRef.current(files)), []);
   useEffect(() => { if (takeLaunchIntent() === "import") picker(); }, []);
   useEffect(() => watchInstall(setInstallable), []);
+  // 安卓返回键：在书签页时回到书架（阅读页和对话框由各自处理）。
+  const backState = useRef({ active: false, view: "shelf" as "shelf" | "marks" }); backState.current = { active: !!active, view };
+  useEffect(() => onBackButton(() => { if (backState.current.active || backState.current.view !== "marks") return false; setView("shelf"); return true; }), []);
   useEffect(() => registerServiceWorker(() => toast("拾页有新版本", { description: "更新后重新打开即可继续阅读，书架不受影响。", duration: Infinity, action: { label: "立即更新", onClick: () => void applyUpdate() } })), []);
   async function install() {
     const outcome = await showInstallPrompt();
@@ -120,8 +129,8 @@ export default function Home() {
     else if (outcome === "unavailable") toast.info("在 Safari 点击分享按钮，选择「添加到主屏幕」即可安装。", { duration: 7000 });
   }
   return <>
-    <Toaster theme={night ? "dark" : "light"} richColors position="top-center" />
-    <input ref={fileInput} className="sr-only" aria-label="选择小说文件" type="file" accept=".md,.markdown,.txt,.docx,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple onChange={e => e.target.files && void importFiles(e.target.files)} />
+    <Toaster theme={night ? "dark" : "light"} richColors position="top-center" offset={{ top: "calc(24px + env(safe-area-inset-top))" }} mobileOffset={{ top: "calc(16px + env(safe-area-inset-top))" }} />
+    <input ref={fileInput} className="sr-only" aria-label="选择小说文件" type="file" accept={isNativeApp() ? NATIVE_ACCEPT : WEB_ACCEPT} multiple onChange={e => e.target.files && void importFiles(e.target.files)} />
     {active ? <Reader key={active.book.id} book={active.book} novel={active.document} jump={active.jump} night={night} setNight={changeTheme} marks={marks.filter(m => m.bookId === active.book.id)} onMark={mark => setMarks(prev => [mark, ...prev.filter(m => m.id !== mark.id)])} onDeleteMark={deleteMark} onBookUpdate={b => setBooks(prev => prev.map(old => old.id === b.id ? b : old))} onExit={() => setActive(null)} /> :
       <SidebarProvider style={{ "--sidebar-width": "238px" } as CSSProperties}>
         <Navigation view={view} setView={setView} books={books.length} marks={marks.length} />
@@ -274,6 +283,9 @@ function Reader({ book, novel, jump, night, setNight, marks, onMark, onDeleteMar
     const ok = await save();
     if (ok) onExit(); else { toast.error("阅读位置尚未保存，请稍后重试返回。"); setClosing(false); }
   }
+  // 安卓返回键：保存进度后回到书架，和点左上角的返回一样。
+  const leaveRef = useRef(leave); leaveRef.current = leave;
+  useEffect(() => onBackButton(() => { void leaveRef.current(); return true; }), []);
   const toc = <Tabs value={tab} onValueChange={setTab} className="outline-tabs"><TabsList><TabsTrigger value="toc"><List size={15} />目录</TabsTrigger><TabsTrigger value="marks"><BookmarkIcon size={14} />书签 {marks.length > 0 && marks.length}</TabsTrigger></TabsList><TabsContent value="toc"><p className="outline-label">共 {novel.chapters.length} 节</p>{novel.chapters.map((c, i) => <button key={i} className={`chapter-button ${i === chapterIndex ? "active" : ""} ${c.level > 2 ? "nested" : ""}`} onClick={() => goChapter(i)} aria-current={i === chapterIndex ? "location" : undefined}><span>{String(i + 1).padStart(2, "0")}</span><span>{c.title}</span></button>)}</TabsContent><TabsContent value="marks">{marks.length ? marks.map(m => <div className="reader-small-mark" key={m.id}><button onClick={() => go(m.position)}><strong>{m.chapterTitle}</strong><p>{m.excerpt}</p><small>{percent(m.position.progress)} · {dateLabel(m.created)}</small></button><button className="icon-button" aria-label="删除书签" onClick={() => onDeleteMark(m.id)}><X size={13} /></button></div>) : <p className="subtle p-3">还没有书签。<br />点击阅读页上方的书签图标，留住当前的位置。</p>}</TabsContent></Tabs>;
   return <div className="reader">
     <header className="reader-topbar"><div className="reader-title"><button className="icon-button" onClick={() => leave()} disabled={closing} title="返回书架" aria-label="保存进度并返回书架">{closing ? <Loader2 className="animate-spin" /> : <ArrowLeft />}</button><div><h1>{book.title}</h1><small>{wordLabel(book.words)} · {book.format.toUpperCase()}</small></div></div><div className="reader-tools"><button className="icon-button desktop-only" onClick={() => { target.current = current.current; setShowOutline(v => !v); }} title="显示或隐藏目录" aria-label="显示或隐藏目录"><PanelLeftClose /></button><button className="icon-button mobile-only reader-mobile" onClick={() => setDrawer(true)} aria-label="打开目录与书签"><List /></button><button className="bookmark-add" onClick={addMark} disabled={markBusy} aria-label="添加当前阅读位置书签">{markBusy ? <Loader2 className="animate-spin" size={17} /> : <BookmarkPlus />}<span>添加书签</span></button><button className="icon-button" onClick={() => setSettings(true)} aria-label="阅读设置" title="阅读设置"><Type /></button><button className="icon-button" onClick={() => setNight(!night)} aria-label={night ? "切换日间模式" : "切换夜间模式"} title={night ? "日间模式" : "夜间模式"}>{night ? <Moon /> : <Sun />}</button></div></header>

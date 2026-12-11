@@ -58,14 +58,17 @@ const insidePlate = (x, y) => {
 };
 
 // `plate: "rounded"` keeps the favicon's rounded square with transparent corners;
-// "full" bleeds the brand colour to the edges, which is what maskable and iOS icons need.
+// "full" bleeds the brand colour to the edges, which is what maskable and iOS icons need;
+// "circle" is Android's round launcher icon, "none" draws only the glyph (Android adaptive foreground).
 function render(size, { plate = "rounded", scale = 1 } = {}) {
   const dim = size * SAMPLES;
   const unit = dim / VIEW; // supersampled pixels per viewBox unit
   const big = new Uint8Array(dim * dim * 4);
   for (let y = 0; y < dim; y++) {
     for (let x = 0; x < dim; x++) {
+      if (plate === "none") continue;
       if (plate === "rounded" && !insidePlate((x + 0.5) / unit, (y + 0.5) / unit)) continue;
+      if (plate === "circle" && Math.hypot((x + 0.5) / unit - VIEW / 2, (y + 0.5) / unit - VIEW / 2) > VIEW / 2) continue;
       const at = (y * dim + x) * 4;
       big[at] = BRAND[0]; big[at + 1] = BRAND[1]; big[at + 2] = BRAND[2]; big[at + 3] = 255;
     }
@@ -148,9 +151,24 @@ const ICONS = [
   { file: "maskable-512.png", size: 512, options: { plate: "full", scale: 0.66 } },
   { file: "apple-touch-icon.png", size: 180, options: { plate: "full", scale: 0.84 } },
 ];
+// Android launcher icons, one set per screen density (mdpi = 1x). The adaptive foreground
+// sits on a 108dp canvas whose middle 66dp always stays visible, so the glyph shrinks to fit.
+const DENSITIES = { mdpi: 1, hdpi: 1.5, xhdpi: 2, xxhdpi: 3, xxxhdpi: 4 };
+const ANDROID = Object.entries(DENSITIES).flatMap(([name, k]) => [
+  { file: `mipmap-${name}/ic_launcher.png`, size: 48 * k },
+  { file: `mipmap-${name}/ic_launcher_round.png`, size: 48 * k, options: { plate: "circle", scale: 0.78 } },
+  { file: `mipmap-${name}/ic_launcher_foreground.png`, size: 108 * k, options: { plate: "none", scale: 0.62 } },
+]);
+
 const target = fileURLToPath(new URL("../public/icons/", import.meta.url));
 await mkdir(target, { recursive: true });
 for (const icon of ICONS) {
   await writeFile(target + icon.file, encodePng(icon.size, render(icon.size, icon.options)));
   console.log(`icons/${icon.file} ${icon.size}×${icon.size}`);
+}
+const res = fileURLToPath(new URL("../android/app/src/main/res/", import.meta.url));
+for (const icon of ANDROID) {
+  await mkdir(res + icon.file.split("/")[0], { recursive: true });
+  await writeFile(res + icon.file, encodePng(icon.size, render(icon.size, icon.options)));
+  console.log(`android/${icon.file} ${icon.size}×${icon.size}`);
 }

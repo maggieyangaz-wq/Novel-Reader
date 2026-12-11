@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 与网页的背景色一致，启动时不闪白屏或旧的默认图。 -->
+    <color name="splash_background">#F5F7F8</color>
+    <color name="colorPrimary">#17705C</color>
+    <color name="colorPrimaryDark">#145C4C</color>
+    <color name="colorAccent">#17705C</color>
+</resources>

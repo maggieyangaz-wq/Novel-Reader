@@ -1,0 +1,47 @@
+name: 准备安卓构建环境
+description: 安装依赖、构建网页、同步到 android/，装好 JDK 和 Android SDK；有签名密码时解开仓库里加密的签名钥匙。
+inputs:
+  signing-password:
+    description: 机密 SHIYE_SIGNING_PASSWORD，没有时用调试签名
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v5
+      with:
+        node-version: 24
+        cache: npm
+    - name: 安装依赖
+      shell: bash
+      run: npm ci
+    - name: 构建网页并同步到安卓工程
+      shell: bash
+      run: |
+        npm run build
+        npx cap sync android
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 21
+    # GitHub 的 ubuntu 运行器自带 Android SDK（ANDROID_HOME），缺的平台版本由 Gradle 自动补装。
+    - uses: gradle/actions/setup-gradle@v4
+    - name: 解开签名钥匙
+      shell: bash
+      env:
+        SIGNING_PASSWORD: ${{ inputs.signing-password }}
+      run: |
+        enc=android/signing/shiye-release.p12.enc
+        if [ -z "$SIGNING_PASSWORD" ]; then
+          echo "::notice::没有设置 SHIYE_SIGNING_PASSWORD，这次用调试签名。"
+        elif [ ! -f "$enc" ]; then
+          echo "::notice::仓库里还没有签名钥匙（$enc），这次用调试签名。存好机密后，下一次 PR 更新时会自动生成。"
+        else
+          path="$RUNNER_TEMP/shiye-release.p12"
+          if ! openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -in "$enc" -out "$path" -pass env:SIGNING_PASSWORD 2>/dev/null; then
+            echo "::error::SHIYE_SIGNING_PASSWORD 解不开签名钥匙，请确认存的是生成钥匙时用的那个密码。"
+            exit 1
+          fi
+          echo "SHIYE_KEYSTORE_FILE=$path" >> "$GITHUB_ENV"
+          echo "已载入正式签名。"
+        fi

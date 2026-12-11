@@ -1,0 +1,117 @@
+# 每个 PR：跑网页测试，出一个可直接安装的快照测试版 APK，
+# 再在安卓 11（API 30）和安卓 17（API 37）模拟器上真的打开 app：
+# WebView 够新时检查书架能显示；WebView 太旧时检查 app 会提示去更新（安卓 11 模拟器自带的 WebView 83 就是这种情况）。
+name: Android 测试与快照
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    name: 网页测试
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  snapshot:
+    name: 快照测试版 APK
+    runs-on: ubuntu-latest
+    needs: web
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/android-setup
+        with:
+          signing-password: ${{ secrets.SHIYE_SIGNING_PASSWORD }}
+      - name: 算出版本号
+        id: version
+        run: |
+          next=$(node scripts/android-version.mjs $(git tag -l 'v*') | sed -n 's/^name=//p')
+          echo "name=${next}.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+      - name: 构建快照 APK
+        working-directory: android
+        env:
+          SHIYE_KEYSTORE_PASSWORD: ${{ secrets.SHIYE_SIGNING_PASSWORD }}
+        run: ./gradlew --no-daemon assembleSnapshot -PshiyeVersionCode=${{ github.run_number }} -PshiyeVersionName=${{ steps.version.outputs.name }}
+      - name: 整理文件名
+        id: apk
+        run: |
+          name="shiye-reader-${{ steps.version.outputs.name }}-snapshot.apk"
+          mkdir -p out
+          cp android/app/build/outputs/apk/snapshot/*.apk "out/$name"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        id: upload
+        with:
+          name: ${{ steps.apk.outputs.name }}
+          path: out/${{ steps.apk.outputs.name }}
+          retention-days: 30
+      - name: 写下载说明
+        run: |
+          {
+            echo "### 拾页快照测试版 ${{ steps.version.outputs.name }}"
+            echo
+            echo "[下载 ${{ steps.apk.outputs.name }}](${{ steps.upload.outputs.artifact-url }})（GitHub 会打包成 zip，解压后就是 APK）"
+            echo
+            echo "测试版叫「拾页 测试版」，和正式版可以同时装在手机上，书架各自独立。"
+            if [ -z "$SHIYE_KEYSTORE_FILE" ]; then echo; echo "这次没有正式签名，用的是临时调试签名：下一个测试版装不上去时，先卸载旧的测试版。"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  emulator:
+    name: 模拟器启动检查（${{ matrix.label }}）
+    runs-on: ubuntu-latest
+    needs: web
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: 安卓 11
+            api: "30"
+          # 安卓 17 的系统镜像名叫 android-37.0
+          - label: 安卓 17
+            api: "37.0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./.github/actions/android-setup
+      - name: 打开 KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: 列出可用的模拟器系统镜像
+        run: ${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager --list 2>/dev/null | grep -E "system-images;android-(3[0-9])[^|]*;google_apis;x86_64" | sort -u || true
+      - name: 先编译好，模拟器里只装和跑
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash .github/scripts/emulator-test.sh
+      - name: 保存测试日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: emulator-${{ matrix.api }}-reports
+          path: android/app/build/reports/androidTests/
+          if-no-files-found: ignore

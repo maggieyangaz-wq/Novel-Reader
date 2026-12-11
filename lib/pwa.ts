@@ -1,5 +1,7 @@
 // 把拾页装成应用：安装提示、Service Worker 更新、以及用系统“打开方式”送来的文件。
 // 这里只做浏览器交互，阅读器本身不依赖任何一项，接口缺失时全部安静跳过。
+// 安卓 app 里网页随安装包一起更新，不需要安装提示和离线缓存，这些函数在 app 里都不做事。
+import { isNativeApp } from "./native";
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: "accepted" | "dismissed" }> };
 type LaunchParams = { files?: FileSystemFileHandle[] };
@@ -19,6 +21,7 @@ if (browser) {
 /** 已经作为独立窗口（桌面应用或主屏图标）打开。 */
 export function isInstalled() {
   if (!browser) return false;
+  if (isNativeApp()) return true;
   const standalone = ["standalone", "minimal-ui", "fullscreen", "window-controls-overlay"].some(mode => window.matchMedia(`(display-mode: ${mode})`).matches);
   return standalone || (navigator as Navigator & { standalone?: boolean }).standalone === true;
 }
@@ -49,7 +52,7 @@ export async function showInstallPrompt(): Promise<"accepted" | "dismissed" | "u
 let reloading = false;
 /** 注册离线缓存；恢复联网、返回应用或保持应用开启时检查新版本。 */
 export function registerServiceWorker(onUpdate: () => void) {
-  if (!browser || !import.meta.env.PROD || !("serviceWorker" in navigator)) return () => {};
+  if (!browser || !import.meta.env.PROD || isNativeApp() || !("serviceWorker" in navigator)) return () => {};
   let disposed = false;
   let registration: ServiceWorkerRegistration | null = null;
   let installing: ServiceWorker | null = null;
