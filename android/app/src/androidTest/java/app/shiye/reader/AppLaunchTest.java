@@ -3,7 +3,9 @@ package app.shiye.reader;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import android.app.UiAutomation;
 import android.content.pm.PackageInfo;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
@@ -11,6 +13,8 @@ import android.webkit.WebView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -60,6 +64,52 @@ public class AppLaunchTest {
             // 确认网页认得自己在安卓 app 里（返回键、备份分享等都靠这个判断）。
             String nativePlatform = evaluate(scenario, "String(!!(window.Capacitor && window.Capacitor.isNativePlatform()))");
             assertEquals("\"true\"", nativePlatform);
+
+            // 按手机尺寸截图：书架、打开侧边栏后。截图由 emulator-test.sh 取出打印到日志里。
+            SystemClock.sleep(1500);
+            scenario.onActivity(activity -> {
+                android.view.View decor = activity.getWindow().getDecorView();
+                android.view.WindowInsets insets = decor.getRootWindowInsets();
+                Log.i(TAG, "decor padding top=" + decor.getPaddingTop() + " bottom=" + decor.getPaddingBottom() +
+                    ", density=" + activity.getResources().getDisplayMetrics().density +
+                    ", insets=" + (insets == null ? "null" : insets.getSystemWindowInsetTop() + "/" + insets.getSystemWindowInsetBottom()));
+            });
+            Log.i(TAG, "layout shelf: " + evaluate(scenario, LAYOUT_PROBE));
+            screenshot("shelf");
+            evaluate(scenario, "(function(){var t=document.querySelector('[data-sidebar=trigger]');if(t)t.click();return !!t;})()");
+            SystemClock.sleep(1200);
+            Log.i(TAG, "layout drawer: " + evaluate(scenario, LAYOUT_PROBE));
+            screenshot("drawer");
+        }
+    }
+
+    /** 量一下安全区和顶部栏的位置，确认没有压到状态栏下面。 */
+    private static final String LAYOUT_PROBE =
+        "(function(){var p=document.createElement('div');" +
+            "p.style.cssText='position:fixed;top:0;left:0;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';" +
+            "document.body.appendChild(p);var cs=getComputedStyle(p);var env=cs.paddingTop+'/'+cs.paddingBottom;p.remove();" +
+            "var root=getComputedStyle(document.documentElement);" +
+            "function rect(s){var e=document.querySelector(s);if(!e)return 'none';var r=e.getBoundingClientRect();return Math.round(r.top)+','+Math.round(r.height)+','+Math.round(r.width);}" +
+            "return JSON.stringify({w:innerWidth,h:innerHeight,dpr:devicePixelRatio,env:env," +
+            "cssVar:root.getPropertyValue('--safe-area-inset-top')+'/'+root.getPropertyValue('--safe-area-inset-bottom')," +
+            "topbar:rect('.app-topbar'),sheet:rect('[data-mobile=true]'),ua:navigator.userAgent.match(/Chrome\\/[0-9]+/)+''});})()";
+
+    private static void screenshot(String name) {
+        UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        Bitmap bitmap = automation.takeScreenshot();
+        if (bitmap == null) {
+            Log.w(TAG, "screenshot " + name + " failed");
+            return;
+        }
+        File dir = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getExternalFilesDir(null), "shots");
+        dir.mkdirs();
+        // 缩小一半，打印到日志里不会太长。
+        Bitmap small = Bitmap.createScaledBitmap(bitmap, bitmap.getWidth() / 2, bitmap.getHeight() / 2, true);
+        try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
+            small.compress(Bitmap.CompressFormat.PNG, 100, out);
+            Log.i(TAG, "screenshot " + name + " saved " + small.getWidth() + "x" + small.getHeight());
+        } catch (Exception e) {
+            Log.w(TAG, "screenshot " + name + " failed: " + e);
         }
     }
 
