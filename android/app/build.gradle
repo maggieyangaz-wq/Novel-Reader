@@ -1,0 +1,81 @@
+apply plugin: 'com.android.application'
+
+def androidxAppCompatVersion = rootProject.ext.androidxAppCompatVersion
+def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayoutVersion
+def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
+def junitVersion = rootProject.ext.junitVersion
+def androidxJunitVersion = rootProject.ext.androidxJunitVersion
+def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
+
+// 版本号由 GitHub Actions 发版时传入：-PshiyeVersionCode=10001 -PshiyeVersionName=1.0.1
+def shiyeVersionCode = (project.findProperty("shiyeVersionCode") ?: "1") as Integer
+def shiyeVersionName = (project.findProperty("shiyeVersionName") ?: "0.0.0-dev") as String
+// 正式签名只在 GitHub Actions 里从仓库机密取得；本机或缺少机密时退回调试签名。
+def releaseKeystore = System.getenv("SHIYE_KEYSTORE_FILE")
+def hasReleaseKey = releaseKeystore != null && !releaseKeystore.isEmpty() && file(releaseKeystore).exists()
+
+android {
+    namespace = "app.shiye.reader"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "app.shiye.reader"
+        minSdkVersion rootProject.ext.minSdkVersion
+        versionCode shiyeVersionCode
+        versionName shiyeVersionName
+        manifestPlaceholders = [appLabel: "拾页"]
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (hasReleaseKey) {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("SHIYE_KEYSTORE_PASSWORD")
+                // 别名和钥匙密码可以不设：默认别名 shiye，钥匙密码与仓库密码相同。
+                keyAlias System.getenv("SHIYE_KEY_ALIAS") ?: "shiye"
+                keyPassword System.getenv("SHIYE_KEY_PASSWORD") ?: System.getenv("SHIYE_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            // 代码主要是网页，压缩 Java 代码省不了多少，关掉以免测试版和正式版行为不同。
+            minifyEnabled false
+            signingConfig hasReleaseKey ? signingConfigs.release : signingConfigs.debug
+        }
+        // 快照测试版：和正式版并存（另一个应用 ID 和名称），书架也各自独立。
+        snapshot {
+            initWith release
+            applicationIdSuffix ".snapshot"
+            versionNameSuffix "-snapshot"
+            manifestPlaceholders = [appLabel: "拾页 测试版"]
+            matchingFallbacks = ["release"]
+        }
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

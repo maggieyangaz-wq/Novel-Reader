@@ -1,0 +1,72 @@
+# 合并进 main 后自动发版：用正式签名构建 APK，建一个 GitHub Release（标签 vX.Y.Z）并附上 APK。
+# 只改文档时不发版。也可以在 Actions 页面手动运行。
+name: Android 发版
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: 构建并发布正式版
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: 检查签名机密
+        env:
+          KEYSTORE: ${{ secrets.SHIYE_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.SHIYE_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$PASSWORD" ]; then
+            echo "::error::缺少 SHIYE_KEYSTORE_BASE64 或 SHIYE_KEYSTORE_PASSWORD。正式版必须用同一把签名，否则以后无法覆盖升级，所以这次不发版。"
+            exit 1
+          fi
+      - uses: ./.github/actions/android-setup
+        with:
+          keystore-base64: ${{ secrets.SHIYE_KEYSTORE_BASE64 }}
+      - name: 网页测试
+        run: npm test
+      - name: 算出版本号
+        id: version
+        run: node scripts/android-version.mjs $(git tag -l 'v*') >> "$GITHUB_OUTPUT"
+      - name: 构建正式版 APK
+        working-directory: android
+        env:
+          SHIYE_KEYSTORE_PASSWORD: ${{ secrets.SHIYE_KEYSTORE_PASSWORD }}
+          SHIYE_KEY_ALIAS: ${{ secrets.SHIYE_KEY_ALIAS }}
+          SHIYE_KEY_PASSWORD: ${{ secrets.SHIYE_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease -PshiyeVersionCode=${{ steps.version.outputs.code }} -PshiyeVersionName=${{ steps.version.outputs.name }}
+      - name: 确认用的是正式签名
+        id: apk
+        run: |
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner
+          name="shiye-reader-${{ steps.version.outputs.tag }}.apk"
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/$name"
+          certs=$("$apksigner" verify --print-certs "out/$name")
+          echo "$certs" | grep -v "SHA-1"
+          if echo "$certs" | grep -q "CN=Android Debug"; then echo "::error::APK 用的是调试签名，不发版。"; exit 1; fi
+          (cd out && sha256sum "$name" > "$name.sha256")
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+      - name: 发布 GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ steps.version.outputs.tag }}" \
+            "out/${{ steps.apk.outputs.name }}" "out/${{ steps.apk.outputs.name }}.sha256" \
+            --target "$GITHUB_SHA" \
+            --title "拾页 ${{ steps.version.outputs.tag }}" \
+            --generate-notes
+          echo "### 已发布 拾页 ${{ steps.version.outputs.tag }}" >> "$GITHUB_STEP_SUMMARY"

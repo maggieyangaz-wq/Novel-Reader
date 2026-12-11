@@ -261,3 +261,14 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ring); outline-
 .backup-busy { font-size: 14px; display: flex; gap: 8px; align-items: center; color: var(--primary); }
 .backup-error { font-size: 14px; line-height: 1.8; color: var(--destructive); border: 1px solid var(--destructive); border-radius: 8px; padding: 12px; }
 @media (max-width: 460px) { .header-actions { gap: 6px; } .header-actions .theme-button { padding: 8px; font-size: 12px; gap: 6px; } .header-actions .theme-button:last-child span, .header-actions .install-button span { display: none; } .backup-dialog { padding: 22px; } .backup-section { padding: 15px; } }
+
+/* 安卓 app 全屏显示到状态栏下面，刘海屏装成主屏应用时也一样：顶栏和侧边抽屉让出系统栏的位置。
+   普通浏览器里 env() 都是 0，不影响网页版。放在文件末尾，覆盖前面同名规则。 */
+.app-topbar { height: calc(83px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+.reader-topbar { padding-top: calc(12px + env(safe-area-inset-top)); }
+.app-sidebar [data-slot="sidebar-header"] { padding-top: calc(38px + env(safe-area-inset-top)); }
+[data-slot="sheet-content"][class*="inset-y-0"] { top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); height: auto; }
+@media (max-width: 767px) {
+  .app-topbar { height: calc(68px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
+  .reader-topbar { padding-top: calc(10px + env(safe-area-inset-top)); }
+}
