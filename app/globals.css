@@ -263,12 +263,27 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ring); outline-
 @media (max-width: 460px) { .header-actions { gap: 6px; } .header-actions .theme-button { padding: 8px; font-size: 12px; gap: 6px; } .header-actions .theme-button:last-child span, .header-actions .install-button span { display: none; } .backup-dialog { padding: 22px; } .backup-section { padding: 15px; } }
 
 /* 安卓 app 全屏显示到状态栏下面，刘海屏装成主屏应用时也一样：顶栏和侧边抽屉让出系统栏的位置。
-   普通浏览器里 env() 都是 0，不影响网页版。放在文件末尾，覆盖前面同名规则。 */
-.app-topbar { height: calc(83px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
-.reader-topbar { padding-top: calc(12px + env(safe-area-inset-top)); }
-.app-sidebar [data-slot="sidebar-header"] { padding-top: calc(38px + env(safe-area-inset-top)); }
-[data-slot="sheet-content"][class*="inset-y-0"] { top: env(safe-area-inset-top); bottom: env(safe-area-inset-bottom); height: auto; }
+   --sat/--sab 取 env() 和安卓 app 注入的 --safe-area-inset-* 里较大的一个：
+   有些系统 WebView 的 env() 一直是 0，app 会另外把状态栏高度写进 --safe-area-inset-*。
+   普通浏览器里两者都是 0，不影响网页版。放在文件末尾，覆盖前面同名规则。 */
+:root {
+  --sat: max(env(safe-area-inset-top, 0px), var(--safe-area-inset-top, 0px));
+  --sab: max(env(safe-area-inset-bottom, 0px), var(--safe-area-inset-bottom, 0px));
+}
+.app-topbar { height: calc(83px + var(--sat)); padding-top: var(--sat); }
+.reader-topbar { padding-top: calc(12px + var(--sat)); }
+.reader-footer { padding-bottom: max(14px, var(--sab)); }
+.app-sidebar [data-slot="sidebar-header"] { padding-top: calc(38px + var(--sat)); }
+.app-sidebar [data-slot="sidebar-footer"] { padding-bottom: max(8px, var(--sab)); }
+/* 目录、阅读设置等抽屉整体让开状态栏和底部手势条（手机上的侧边导航是另一种抽屉，靠上面的内边距让开）。 */
+[data-slot="sheet-content"][class*="inset-y-0"] { top: var(--sat); bottom: var(--sab); height: auto; }
+[data-slot="dialog-content"] { max-height: calc(100dvh - var(--sat) - var(--sab) - 24px); }
+.brand { width: 100%; }
+.sidebar-close { margin-left: auto; }
 @media (max-width: 767px) {
-  .app-topbar { height: calc(68px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); }
-  .reader-topbar { padding-top: calc(10px + env(safe-area-inset-top)); }
+  .app-topbar { height: calc(68px + var(--sat)); padding-top: var(--sat); }
+  .reader-topbar { padding-top: calc(10px + var(--sat)); }
+  .reader-footer { padding-bottom: max(11px, var(--sab)); }
+  .app-sidebar [data-slot="sidebar-header"] { padding: calc(22px + var(--sat)) 18px 26px 26px; }
+  .app-sidebar [data-slot="sidebar-content"] { padding: 4px 14px; }
 }

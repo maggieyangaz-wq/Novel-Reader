@@ -13,8 +13,6 @@ import android.webkit.WebView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
-import java.io.File;
-import java.io.FileOutputStream;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -80,6 +78,15 @@ public class AppLaunchTest {
             SystemClock.sleep(1200);
             Log.i(TAG, "layout drawer: " + evaluate(scenario, LAYOUT_PROBE));
             screenshot("drawer");
+            // 侧边栏右上角的关闭按钮要能把它关上。
+            evaluate(scenario, "(function(){var b=document.querySelector('.sidebar-close');if(b)b.click();return !!b;})()");
+            SystemClock.sleep(1200);
+            String closed = evaluate(scenario, LAYOUT_PROBE);
+            Log.i(TAG, "layout drawer closed: " + closed);
+            assertTrue("侧边栏关不上：" + closed, closed.contains("\\\"sheet\\\":\\\"none\\\""));
+            evaluate(scenario, "(function(){var b=[].find.call(document.querySelectorAll('button'),function(x){return x.textContent.indexOf('备份与恢复')>=0;});if(b)b.click();return !!b;})()");
+            SystemClock.sleep(1200);
+            screenshot("backup");
         }
     }
 
@@ -101,16 +108,16 @@ public class AppLaunchTest {
             Log.w(TAG, "screenshot " + name + " failed");
             return;
         }
-        File dir = new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getExternalFilesDir(null), "shots");
-        dir.mkdirs();
-        // 缩小一半，打印到日志里不会太长。
+        // 缩小一半存成 JPEG，分段打印到日志里（测试结束后 app 会被卸载，存在手机上的文件取不出来）。
         Bitmap small = Bitmap.createScaledBitmap(bitmap, bitmap.getWidth() / 2, bitmap.getHeight() / 2, true);
-        try (FileOutputStream out = new FileOutputStream(new File(dir, name + ".png"))) {
-            small.compress(Bitmap.CompressFormat.PNG, 100, out);
-            Log.i(TAG, "screenshot " + name + " saved " + small.getWidth() + "x" + small.getHeight());
-        } catch (Exception e) {
-            Log.w(TAG, "screenshot " + name + " failed: " + e);
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        small.compress(Bitmap.CompressFormat.JPEG, 82, out);
+        String data = android.util.Base64.encodeToString(out.toByteArray(), android.util.Base64.NO_WRAP);
+        Log.i(TAG, "SHOT-BEGIN " + name + " " + small.getWidth() + "x" + small.getHeight());
+        for (int i = 0; i < data.length(); i += 3000) {
+            Log.i(TAG, "SHOT-DATA " + name + " " + data.substring(i, Math.min(data.length(), i + 3000)));
         }
+        Log.i(TAG, "SHOT-END " + name);
     }
 
     private static String evaluate(ActivityScenario<MainActivity> scenario, String script) throws InterruptedException {
