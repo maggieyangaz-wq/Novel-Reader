@@ -279,6 +279,7 @@ button:focus-visible, a:focus-visible { outline: 2px solid var(--ring); outline-
 [data-slot="sheet-content"][class*="inset-y-0"] { top: var(--sat); bottom: var(--sab); height: auto; }
 [data-slot="dialog-content"] { max-height: calc(100dvh - var(--sat) - var(--sab) - 24px); }
 .brand { width: 100%; }
+.sidebar-close:focus:not(:focus-visible) { outline: none; }
 .sidebar-close { margin-left: auto; }
 @media (max-width: 767px) {
   .app-topbar { height: calc(68px + var(--sat)); padding-top: var(--sat); }
