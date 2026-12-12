@@ -24,12 +24,10 @@ test('Capacitor 配置、安卓应用 ID 和网页构建目录一致', async () 
  assert.ok(gradle.includes(`applicationId "${config.appId}"`), '应用 ID 不一致，会装成另一个 app');
  assert.match(gradle, /applicationIdSuffix "\.snapshot"/, '快照版要和正式版分开安装');
 });
-test('签名：发版和快照都用同一个加密钥匙和密码，生成钥匙的流程不会覆盖已有钥匙', async () => {
+test('签名：发版和快照都用同一个加密钥匙和密码', async () => {
  const enc = 'android/signing/shiye-release.p12.enc';
  const setup = await read('.github/actions/android-setup/action.yml');
- const keygen = await read('.github/workflows/signing-key.yml');
- assert.ok(setup.includes(enc) && keygen.includes(enc), '解开和生成的钥匙路径要一致');
- assert.match(keygen, /if \[ -f "\$ENC" \]; then[\s\S]*?exit 1/, '已有钥匙时必须停下');
+ assert.ok(setup.includes(enc), '解开钥匙的路径要对');
  const key = await readFile(path.join(root, enc));
  assert.equal(key.subarray(0, 8).toString('latin1'), 'Salted__', '签名钥匙要是加密后的文件');
  assert.ok(key.length > 2000, '签名钥匙文件不完整');
@@ -37,6 +35,11 @@ test('签名：发版和快照都用同一个加密钥匙和密码，生成钥�
   const workflow = await read(file);
   assert.match(workflow, /signing-password: \$\{\{ secrets\.SHIYE_SIGNING_PASSWORD \}\}/, `${file} 要传签名密码`);
   assert.match(workflow, /SHIYE_KEYSTORE_PASSWORD: \$\{\{ secrets\.SHIYE_SIGNING_PASSWORD \}\}/, `${file} 构建时要用同一个密码`);
+ }
+});
+test('Actions 不上传构建物（不占存储）', async () => {
+ for (const file of ['.github/workflows/android.yml', '.github/workflows/release.yml']) {
+  assert.doesNotMatch(await read(file), /upload-artifact/, `${file} 不能用 upload-artifact`);
  }
 });
 test('发版版本号：沿用 package.json 的主次版本，修订号接着最新标签往上加', () => {

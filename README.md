@@ -48,7 +48,7 @@
 拾页也有安卓 app，用 [Capacitor](https://capacitorjs.com/) 把同一份网页包进安卓工程（`android/`），支持安卓 8 到安卓 17（minSdk 26，targetSdk 37）。网页和 app 用同一套代码，改网页就是改 app。
 
 - **正式版**：合并进 `main` 后，GitHub Actions 的「Android 发版」自动构建签名的 APK，发布成 GitHub Release（标签 `vX.Y.Z`），在仓库的 Releases 页面下载安装。只改 `.md` 文档时不发版。主次版本取 `package.json` 的 `version`，修订号每次自动加一；要升到 1.1.0，把 `package.json` 改成 `1.1.0` 即可。
-- **快照测试版**：每个 PR 都会构建一个「拾页 测试版」APK，在那次 Actions 运行的摘要里下载。测试版和正式版可以同时装在手机上，书架各自独立。
+- **快照测试版**：每个 PR 都会确认「拾页 测试版」APK 能构建，但不保存成下载文件（不占 Actions 存储）。要装到手机上试，请用正式版 Release。
 - **自动检查**：每个 PR 跑网页测试，并在安卓 11（API 30）和安卓 17（API 37）模拟器上真的打开 app：WebView 够新时确认书架能显示，太旧时确认 app 会提示更新（安卓 11 模拟器自带的 WebView 是 83 版）。
 
 app 和网页版的区别：
@@ -64,9 +64,9 @@ app 和网页版的区别：
 正式版必须一直用同一把签名钥匙，否则手机会拒绝覆盖升级。钥匙由 GitHub Actions 生成，加密后放在 `android/signing/shiye-release.p12.enc`，解开它要用仓库的 Actions 机密 `SHIYE_SIGNING_PASSWORD`（Settings → Secrets and variables → Actions）。
 
 1. 用密码管理器生成一个至少 24 位的随机密码，存成机密 `SHIYE_SIGNING_PASSWORD`，密码管理器里也留一份。
-2. 下一次有 PR 更新时，「生成签名钥匙」会自动生成钥匙、加密并提交到这个 PR 的分支；也可以在 Actions 页面手动运行它。仓库里已经有钥匙时它会停下，不会覆盖。
+2. 钥匙已经生成好并提交在仓库里了；生成钥匙用的一次性流程已经删掉。千万不要换钥匙，否则已装的拾页没法覆盖升级。
 
-密码丢了就再也解不开钥匙，以后的新版本也就没法覆盖升级已装的 app，所以一定要留好密码。没有密码或钥匙时，「Android 发版」会停下不发；快照测试版退回临时调试签名，下一个测试版装不上时先卸载旧的测试版。
+密码丢了就再也解不开钥匙，以后的新版本也就没法覆盖升级已装的 app，所以一定要留好密码。没有密码或钥匙时，「Android 发版」会停下不发。
 
 ## 从原来的网址迁移
 
@@ -114,6 +114,6 @@ npm run build
 
 源文件：`app/page.tsx` 是阅读器界面，`lib/document-parser.ts` 解析文档，`lib/local-shelf.ts` 保存本机书架，`lib/backup-format.ts` 定义备份格式，`components/backup-dialog.tsx` 提供备份界面。`tests/reader-storage.test.mts` 覆盖持久保存、完整恢复、重复合并和异常回滚。
 
-安卓 app 相关的文件：`capacitor.config.json` 是 app 设置，`android/` 是安卓工程，`lib/native.ts` 处理返回键、系统栏配色和备份分享，`scripts/android-version.mjs` 算发版版本号，`.github/workflows/` 里是测试、快照和发版流程，`tests/android.test.mts` 检查这些设置。`npm run icons` 也会生成安卓的启动图标。
+安卓 app 相关的文件：`capacitor.config.json` 是 app 设置，`android/` 是安卓工程，`lib/native.ts` 处理返回键、系统栏配色和备份分享，`scripts/android-version.mjs` 算发版版本号，`.github/workflows/` 里是测试和发版流程，`tests/android.test.mts` 检查这些设置。`npm run icons` 也会生成安卓的启动图标。
 
 安装与离线相关的文件：`public/manifest.webmanifest` 声明应用名称、图标、快捷方式和文件关联，`public/sw.js` 负责离线缓存，`scripts/pwa-build.ts` 在构建结束时把预缓存清单写进 `dist/sw.js`，`scripts/generate-icons.mjs` 生成图标，`lib/pwa.ts` 处理安装按钮、更新提示和系统交来的文件。`tests/pwa-assets.test.mts` 覆盖这些声明与清单，`tests/cloudflare.test.mts` 检查部署设置与构建目录一致。
